@@ -1,6 +1,7 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket
 from pydantic_settings import BaseSettings
 
+from .audio_streamer import stream_audio
 from .models import JoinRequest, JoinResponse, LeaveRequest, SessionStatus
 from .session_manager import SessionManager
 
@@ -58,3 +59,20 @@ async def session_status(session_id: str):
         participant_count=session.participant_count,
         error=session.error,
     )
+
+
+@app.websocket("/ws/{session_id}")
+async def websocket_endpoint(websocket: WebSocket, session_id: str):
+    session = session_manager.get_session(session_id)
+    if not session:
+        await websocket.close(code=4004, reason="Session not found")
+        return
+
+    await websocket.accept()
+    session.state = "joined"
+
+    try:
+        await stream_audio(websocket, session_id, test_mode=True)
+    finally:
+        session.state = "ended"
+        session_manager.remove_session(session_id)
