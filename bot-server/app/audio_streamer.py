@@ -49,3 +49,22 @@ async def stream_audio(websocket: WebSocket, session_id: str, test_mode: bool = 
             await websocket.send_text(json.dumps({"event": "end", "session_id": session_id}))
         except Exception:
             pass
+
+
+async def stream_from_bot(websocket: WebSocket, session_id: str, audio_queue: asyncio.Queue):
+    """Stream real audio from Zoom SDK via the bot's audio queue."""
+    await websocket.send_text(json.dumps({"event": "joined", "session_id": session_id}))
+
+    try:
+        while True:
+            chunk = await asyncio.wait_for(audio_queue.get(), timeout=5.0)
+            await websocket.send_bytes(chunk)
+    except asyncio.TimeoutError:
+        await websocket.send_text(json.dumps({"event": "timeout", "session_id": session_id}))
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        try:
+            await websocket.send_text(json.dumps({"event": "end", "session_id": session_id}))
+        except Exception:
+            pass
