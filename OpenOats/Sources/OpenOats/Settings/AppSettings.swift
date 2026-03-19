@@ -349,6 +349,30 @@ final class AppSettings {
         }
     }
 
+    /// The URL of the Zoom bot server (e.g. http://localhost:8000).
+    @ObservationIgnored nonisolated(unsafe) private var _botServerURL: String
+    var botServerURL: String {
+        get { access(keyPath: \.botServerURL); return _botServerURL }
+        set {
+            withMutation(keyPath: \.botServerURL) {
+                _botServerURL = newValue
+                UserDefaults.standard.set(newValue, forKey: "botServerURL")
+            }
+        }
+    }
+
+    /// The display name shown for the bot when it joins a Zoom meeting.
+    @ObservationIgnored nonisolated(unsafe) private var _botDisplayName: String
+    var botDisplayName: String {
+        get { access(keyPath: \.botDisplayName); return _botDisplayName }
+        set {
+            withMutation(keyPath: \.botDisplayName) {
+                _botDisplayName = newValue
+                UserDefaults.standard.set(newValue, forKey: "botDisplayName")
+            }
+        }
+    }
+
     /// When true, all app windows are invisible to screen sharing / recording.
     @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
     var hideFromScreenShare: Bool {
@@ -395,6 +419,8 @@ final class AppSettings {
         self._hasAcknowledgedRecordingConsent = defaults.bool(forKey: "hasAcknowledgedRecordingConsent")
         self._saveAudioRecording = defaults.bool(forKey: "saveAudioRecording")
         self._enableTranscriptRefinement = defaults.bool(forKey: "enableTranscriptRefinement")
+        self._botServerURL = defaults.string(forKey: "botServerURL") ?? "http://localhost:8000"
+        self._botDisplayName = defaults.string(forKey: "botDisplayName") ?? "OpenOats Notetaker"
 
         // Default to true (shown) if key has never been set
         if defaults.object(forKey: "showLiveTranscript") == nil {
