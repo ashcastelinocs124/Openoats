@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import Foundation
 import os
 
@@ -143,7 +143,8 @@ final class ZoomBotAudioSource: @unchecked Sendable {
         let rms = Self.rms(from: buffer)
         _audioLevel.value = min(rms * 25, 1.0)
 
-        _ = _continuation.withLock { $0?.yield(buffer) }
+        nonisolated(unsafe) let b = buffer
+        _ = _continuation.withLock { $0?.yield(b) }
     }
 
     private func handleEvent(_ text: String) {
