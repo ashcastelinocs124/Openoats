@@ -107,6 +107,20 @@ enum EmbeddingProvider: String, CaseIterable, Identifiable {
     }
 }
 
+enum AudioSourceMode: String, CaseIterable, Identifiable {
+    case systemAudio
+    case zoomBot
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .systemAudio: "Local Capture"
+        case .zoomBot: "Zoom Bot"
+        }
+    }
+}
+
 @Observable
 @MainActor
 final class AppSettings {
@@ -349,6 +363,39 @@ final class AppSettings {
         }
     }
 
+    @ObservationIgnored nonisolated(unsafe) private var _audioSourceMode: AudioSourceMode
+    var audioSourceMode: AudioSourceMode {
+        get { access(keyPath: \.audioSourceMode); return _audioSourceMode }
+        set {
+            withMutation(keyPath: \.audioSourceMode) {
+                _audioSourceMode = newValue
+                UserDefaults.standard.set(newValue.rawValue, forKey: "audioSourceMode")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _botServerURL: String
+    var botServerURL: String {
+        get { access(keyPath: \.botServerURL); return _botServerURL }
+        set {
+            withMutation(keyPath: \.botServerURL) {
+                _botServerURL = newValue
+                UserDefaults.standard.set(newValue, forKey: "botServerURL")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _botDisplayName: String
+    var botDisplayName: String {
+        get { access(keyPath: \.botDisplayName); return _botDisplayName }
+        set {
+            withMutation(keyPath: \.botDisplayName) {
+                _botDisplayName = newValue
+                UserDefaults.standard.set(newValue, forKey: "botDisplayName")
+            }
+        }
+    }
+
     /// When true, all app windows are invisible to screen sharing / recording.
     @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
     var hideFromScreenShare: Bool {
@@ -395,6 +442,12 @@ final class AppSettings {
         self._hasAcknowledgedRecordingConsent = defaults.bool(forKey: "hasAcknowledgedRecordingConsent")
         self._saveAudioRecording = defaults.bool(forKey: "saveAudioRecording")
         self._enableTranscriptRefinement = defaults.bool(forKey: "enableTranscriptRefinement")
+
+        self._audioSourceMode = AudioSourceMode(
+            rawValue: defaults.string(forKey: "audioSourceMode") ?? ""
+        ) ?? .systemAudio
+        self._botServerURL = defaults.string(forKey: "botServerURL") ?? "http://localhost:8080"
+        self._botDisplayName = defaults.string(forKey: "botDisplayName") ?? "OpenOats Notetaker"
 
         // Default to true (shown) if key has never been set
         if defaults.object(forKey: "showLiveTranscript") == nil {
