@@ -28,6 +28,7 @@ struct ContentView: View {
         var voyageApiKey = ""
         var transcriptionModel: TranscriptionModel = .parakeetV2
         var inputDeviceID: AudioDeviceID = 0
+        var audioSourceMode: AudioSourceMode = .systemAudio
     }
 
     @Bindable var settings: AppSettings
@@ -105,6 +106,41 @@ struct ContentView: View {
             .padding(.vertical, 10)
 
             Divider()
+
+            // Audio source mode selector
+            HStack(spacing: 12) {
+                Picker("", selection: Binding(
+                    get: { viewState.audioSourceMode },
+                    set: { settings.audioSourceMode = $0 }
+                )) {
+                    ForEach(AudioSourceMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 240)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+
+            // Bot join controls (only shown in bot mode)
+            if viewState.audioSourceMode == .zoomBot {
+                BotJoinView(
+                    isEngineRunning: viewState.isRunning,
+                    onJoin: { url in
+                        Task {
+                            await transcriptionEngine?.connectBot(meetingURL: url)
+                        }
+                    },
+                    onLeave: {
+                        Task {
+                            await transcriptionEngine?.disconnectBot()
+                        }
+                    }
+                )
+
+                Divider()
+            }
 
             // Post-session banner
             if let lastSession = viewState.lastEndedSession, lastSession.utteranceCount > 0 {
@@ -487,6 +523,7 @@ struct ContentView: View {
         nextViewState.voyageApiKey = settings.voyageApiKey
         nextViewState.transcriptionModel = settings.transcriptionModel
         nextViewState.inputDeviceID = settings.inputDeviceID
+        nextViewState.audioSourceMode = settings.audioSourceMode
 
         viewState = nextViewState
     }
