@@ -64,6 +64,7 @@ final class TranscriptionEngine {
     private let micCapture = MicCapture()
     private let transcriptStore: TranscriptStore
     private let settings: AppSettings
+    private var botAudioSource: ZoomBotAudioSource?
 
     /// Audio level from mic for the UI meter.
     /// nonisolated is safe here — micCapture.audioLevel is thread-safe (NSLock).
@@ -254,17 +255,29 @@ final class TranscriptionEngine {
             lastError = micError
         }
 
-        // 3. Start system audio capture
-        diagLog("[ENGINE-4] starting system audio capture...")
-        let sysStreams: SystemAudioCapture.CaptureStreams?
-        do {
-            sysStreams = try await systemCapture.bufferStream()
-            diagLog("[ENGINE-5] system audio capture started OK")
-        } catch {
-            let msg = "Failed to start system audio: \(error.localizedDescription)"
-            diagLog("[ENGINE-5-FAIL] \(msg)")
-            lastError = msg
-            sysStreams = nil
+        // 3. Start "Them" audio source
+        var themStream: AsyncStream<AVAudioPCMBuffer>?
+        switch settings.audioSourceMode {
+        case .systemAudio:
+            diagLog("[ENGINE-4] starting system audio capture...")
+            do {
+                let sysStreams = try await systemCapture.bufferStream()
+                themStream = sysStreams.systemAudio
+                diagLog("[ENGINE-5] system audio capture started OK")
+            } catch {
+                let msg = "Failed to start system audio: \(error.localizedDescription)"
+                diagLog("[ENGINE-5-FAIL] \(msg)")
+                lastError = msg
+            }
+        case .zoomBot:
+            diagLog("[ENGINE-4] bot audio source mode — waiting for meeting URL")
+            guard let serverURL = URL(string: settings.botServerURL) else {
+                lastError = "Invalid bot server URL: \(settings.botServerURL)"
+                break
+            }
+            let bot = ZoomBotAudioSource(serverURL: serverURL)
+            self.botAudioSource = bot
+            // Stream connected later via connectBot()
         }
 
         let store = transcriptStore
@@ -279,14 +292,14 @@ final class TranscriptionEngine {
             }
         }
 
-        // 4. Start system audio transcription
-        if var sysStream = sysStreams?.systemAudio {
+        // 4. Start "them" transcription if stream is available
+        if var sysStream = themStream {
             if let recorder = audioRecorder {
                 sysStream = Self.tappedStream(sysStream) { buffer in
                     recorder.writeSysBuffer(buffer)
                 }
             }
-            let sysStream = sysStream  // rebind as let for capture
+            let sysStream = sysStream
             let sysTranscriber = makeTranscriber(
                 locale: locale,
                 speaker: .them,
@@ -333,6 +346,65 @@ final class TranscriptionEngine {
                 await self.performMicRestart(inputDeviceID: requestedDeviceID)
             }
         }
+    }
+
+    /// Connect the bot to a Zoom meeting and start transcribing bot audio as "Them".
+    func connectBot(meetingURL: String) async {
+        guard isRunning, settings.audioSourceMode == .zoomBot else { return }
+        guard let botAudioSource else {
+            lastError = "Bot audio source not initialized"
+            return
+        }
+        guard let vadManager else { return }
+
+        sysTask?.cancel()
+        sysTask = nil
+
+        do {
+            var botStream = try await botAudioSource.join(
+                meetingURL: meetingURL,
+                botName: settings.botDisplayName
+            )
+
+            if let recorder = audioRecorder {
+                botStream = Self.tappedStream(botStream) { buffer in
+                    recorder.writeSysBuffer(buffer)
+                }
+            }
+
+            let store = transcriptStore
+            let sysTranscriber = makeTranscriber(
+                locale: settings.locale,
+                speaker: .them,
+                vadManager: vadManager,
+                onPartial: { text in
+                    Task { @MainActor in store.volatileThemText = text }
+                },
+                onFinal: { text in
+                    Task { @MainActor in
+                        store.volatileThemText = ""
+                        store.append(Utterance(text: text, speaker: .them))
+                    }
+                }
+            )
+            sysTask = Task.detached {
+                await sysTranscriber.run(stream: botStream)
+            }
+
+            diagLog("[ENGINE-BOT] bot connected and transcribing")
+        } catch {
+            let msg = "Bot connection failed: \(error.localizedDescription)"
+            diagLog("[ENGINE-BOT-FAIL] \(msg)")
+            lastError = msg
+        }
+    }
+
+    /// Disconnect the bot from the meeting.
+    func disconnectBot() async {
+        sysTask?.cancel()
+        sysTask = nil
+        await botAudioSource?.disconnect()
+        botAudioSource = nil
     }
 
     // MARK: - Default Device Listener
@@ -416,6 +488,9 @@ final class TranscriptionEngine {
         // to exit its for-await loop and hit the final speechSamples flush
         micCapture.finishStream()
         systemCapture.finishStream()
+        if settings.audioSourceMode == .zoomBot {
+            await botAudioSource?.disconnect()
+        }
 
         // Wait for transcriber tasks to complete (includes final flush)
         await micTask?.value
@@ -447,6 +522,10 @@ final class TranscriptionEngine {
         sysTask = nil
         micKeepAliveTask = nil
         Task { await systemCapture.stop() }
+        if settings.audioSourceMode == .zoomBot {
+            Task { await botAudioSource?.disconnect() }
+        }
+        botAudioSource = nil
         micCapture.stop()
         currentMicDeviceID = 0
         currentTranscriptionModel = nil
