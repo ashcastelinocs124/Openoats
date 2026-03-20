@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var newTemplateName = ""
     @State private var newTemplateIcon = "doc.text"
     @State private var newTemplatePrompt = ""
+    @State private var importStatus = ""
     @FocusState private var focusedTemplateField: TemplateField?
 
     var body: some View {
@@ -64,6 +65,25 @@ struct SettingsView: View {
                     Button("Choose...") {
                         chooseKBFolder()
                     }
+                }
+
+                if !settings.kbFolderPath.isEmpty {
+                    HStack {
+                        Button("Import Notes...") {
+                            importNotes()
+                        }
+                        .font(.system(size: 12))
+
+                        if !importStatus.isEmpty {
+                            Text(importStatus)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Text("Import exported Granola or other Markdown notes into your knowledge base folder.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.tertiary)
                 }
             }
 
@@ -378,6 +398,21 @@ struct SettingsView: View {
         Task { @MainActor in
             coordinator.templateStore.delete(id: id)
             templates = coordinator.templateStore.templates
+        }
+    }
+
+    private func importNotes() {
+        importStatus = ""
+        guard let result = NotesImporter.importViaPanel(kbFolderPath: settings.kbFolderPath) else {
+            return // user cancelled
+        }
+
+        if result.importedCount > 0 {
+            importStatus = "Imported \(result.importedCount) note\(result.importedCount == 1 ? "" : "s")"
+        } else if result.errors.isEmpty {
+            importStatus = "No .md or .txt files found"
+        } else {
+            importStatus = "Import failed: \(result.errors.first ?? "unknown error")"
         }
     }
 
