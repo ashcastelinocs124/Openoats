@@ -349,6 +349,27 @@ final class AppSettings {
         }
     }
 
+    /// User-defined project names for organizing meetings.
+    @ObservationIgnored nonisolated(unsafe) private var _projects: [String]
+    var projects: [String] {
+        get { access(keyPath: \.projects); return _projects }
+        set {
+            withMutation(keyPath: \.projects) {
+                _projects = newValue
+                UserDefaults.standard.set(newValue, forKey: "projects")
+            }
+        }
+    }
+
+    func createProject(_ name: String) {
+        guard !name.isEmpty, !projects.contains(name) else { return }
+        projects.append(name)
+    }
+
+    func deleteProject(_ name: String) {
+        projects.removeAll { $0 == name }
+    }
+
     /// When true, all app windows are invisible to screen sharing / recording.
     @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
     var hideFromScreenShare: Bool {
@@ -370,6 +391,7 @@ final class AppSettings {
         Self.migrateFromOpenGranolaIfNeeded(defaults: defaults)
         Self.migrateKeychainServiceIfNeeded(defaults: defaults)
 
+        self._projects = defaults.stringArray(forKey: "projects") ?? []
         self._kbFolderPath = defaults.string(forKey: "kbFolderPath") ?? ""
 
         let defaultNotesPath = FileManager.default.homeDirectoryForCurrentUser
