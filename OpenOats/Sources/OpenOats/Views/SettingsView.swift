@@ -18,10 +18,47 @@ struct SettingsView: View {
     @State private var newTemplateIcon = "doc.text"
     @State private var newTemplatePrompt = ""
     @State private var importStatus = ""
+    @State private var newProjectName = ""
     @FocusState private var focusedTemplateField: TemplateField?
 
     var body: some View {
         Form {
+            Section("Projects") {
+                Text("Organize meetings by project. Each project gets its own knowledge base subfolder and saves recordings there.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+
+                ForEach(settings.projects, id: \.self) { project in
+                    HStack {
+                        Image(systemName: "folder.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Text(project)
+                            .font(.system(size: 12))
+                        Spacer()
+                        Button(role: .destructive) {
+                            settings.deleteProject(project)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 11))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+
+                HStack {
+                    TextField("New project name", text: $newProjectName)
+                        .font(.system(size: 12))
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { addProject() }
+
+                    Button("Add") { addProject() }
+                        .font(.system(size: 12))
+                        .disabled(newProjectName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+
             Section("Meeting Notes") {
                 Text("Where meeting transcripts are saved as plain text files.")
                     .font(.system(size: 11))
@@ -436,6 +473,13 @@ struct SettingsView: View {
         } else {
             importStatus = "Import failed: \(result.errors.first ?? "unknown error")"
         }
+    }
+
+    private func addProject() {
+        let name = newProjectName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        settings.createProject(name)
+        newProjectName = ""
     }
 
     private func chooseKBFolder() {
