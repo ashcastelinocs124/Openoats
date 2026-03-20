@@ -17,3 +17,14 @@ AGENTS.md
 # Local crash and package artifacts
 *.ips
 *.dmg
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.sqlite

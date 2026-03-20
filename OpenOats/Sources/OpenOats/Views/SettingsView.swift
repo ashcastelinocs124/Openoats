@@ -338,6 +338,18 @@ struct SettingsView: View {
                     .font(.system(size: 12))
                 }
             }
+
+            Section("Zoom Bot") {
+                TextField("Bot Server URL", text: $settings.botServerURL)
+                    .textFieldStyle(.roundedBorder)
+
+                TextField("Bot Display Name", text: $settings.botDisplayName)
+                    .textFieldStyle(.roundedBorder)
+
+                Text("The bot server must be running for Zoom Bot mode to work. See docs for setup instructions.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 450, height: 700)
