@@ -99,6 +99,8 @@ actor TranscriptRefinementEngine {
         let openRouterKey = await MainActor.run { settings.openRouterApiKey }
         let ollamaURL = await MainActor.run { settings.ollamaBaseURL }
         let ollamaModel = await MainActor.run { settings.ollamaLLMModel }
+        let openAIKey = await MainActor.run { settings.openAIApiKey }
+        let openAIModelName = await MainActor.run { settings.openAIModel }
 
         switch provider {
         case .openRouter:
@@ -114,6 +116,10 @@ actor TranscriptRefinementEngine {
             }
             baseURL = url
             model = ollamaModel
+        case .openAI:
+            apiKey = openAIKey.isEmpty ? nil : openAIKey
+            baseURL = URL(string: "https://api.openai.com/v1/chat/completions")
+            model = openAIModelName
         }
 
         let messages: [OpenRouterClient.Message] = [

@@ -101,11 +101,21 @@ struct SettingsView: View {
 
                     TextField("Model", text: $settings.selectedModel, prompt: Text("e.g. google/gemini-3-flash-preview"))
                         .font(.system(size: 12, design: .monospaced))
-                } else {
+                }
+
+                if settings.llmProvider == .ollama {
                     TextField("Ollama URL", text: $settings.ollamaBaseURL, prompt: Text("http://localhost:11434"))
                         .font(.system(size: 12, design: .monospaced))
 
                     TextField("Model", text: $settings.ollamaLLMModel, prompt: Text("e.g. qwen3:8b"))
+                        .font(.system(size: 12, design: .monospaced))
+                }
+
+                if settings.llmProvider == .openAI {
+                    SecureField("API Key", text: $settings.openAIApiKey)
+                        .font(.system(size: 12, design: .monospaced))
+
+                    TextField("Model", text: $settings.openAIModel, prompt: Text("e.g. gpt-4o"))
                         .font(.system(size: 12, design: .monospaced))
                 }
             }

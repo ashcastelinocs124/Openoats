@@ -7,6 +7,7 @@ import CoreAudio
 enum LLMProvider: String, CaseIterable, Identifiable {
     case openRouter
     case ollama
+    case openAI
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         switch self {
         case .openRouter: "OpenRouter"
         case .ollama: "Ollama"
+        case .openAI: "OpenAI"
         }
     }
 }
@@ -282,6 +284,28 @@ final class AppSettings {
         }
     }
 
+    @ObservationIgnored nonisolated(unsafe) private var _openAIApiKey: String
+    var openAIApiKey: String {
+        get { access(keyPath: \.openAIApiKey); return _openAIApiKey }
+        set {
+            withMutation(keyPath: \.openAIApiKey) {
+                _openAIApiKey = newValue
+                KeychainHelper.save(key: "openAIApiKey", value: newValue)
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _openAIModel: String
+    var openAIModel: String {
+        get { access(keyPath: \.openAIModel); return _openAIModel }
+        set {
+            withMutation(keyPath: \.openAIModel) {
+                _openAIModel = newValue
+                UserDefaults.standard.set(newValue, forKey: "openAIModel")
+            }
+        }
+    }
+
     @ObservationIgnored nonisolated(unsafe) private var _openAIEmbedBaseURL: String
     var openAIEmbedBaseURL: String {
         get { access(keyPath: \.openAIEmbedBaseURL); return _openAIEmbedBaseURL }
@@ -431,6 +455,8 @@ final class AppSettings {
         self._inputDeviceID = AudioDeviceID(defaults.integer(forKey: "inputDeviceID"))
         self._openRouterApiKey = KeychainHelper.load(key: "openRouterApiKey") ?? ""
         self._voyageApiKey = KeychainHelper.load(key: "voyageApiKey") ?? ""
+        self._openAIApiKey = KeychainHelper.load(key: "openAIApiKey") ?? ""
+        self._openAIModel = defaults.string(forKey: "openAIModel") ?? "gpt-4o"
         self._llmProvider = LLMProvider(rawValue: defaults.string(forKey: "llmProvider") ?? "") ?? .openRouter
         self._embeddingProvider = EmbeddingProvider(rawValue: defaults.string(forKey: "embeddingProvider") ?? "") ?? .voyageAI
         self._ollamaBaseURL = defaults.string(forKey: "ollamaBaseURL") ?? "http://localhost:11434"
@@ -674,6 +700,7 @@ final class AppSettings {
         switch llmProvider {
         case .openRouter: raw = selectedModel
         case .ollama: raw = ollamaLLMModel
+        case .openAI: raw = openAIModel
         }
         return raw.split(separator: "/").last.map(String.init) ?? raw
     }

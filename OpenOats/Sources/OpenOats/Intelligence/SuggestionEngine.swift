@@ -60,6 +60,7 @@ final class SuggestionEngine {
         switch settings.llmProvider {
         case .openRouter: settings.openRouterApiKey
         case .ollama: nil
+        case .openAI: settings.openAIApiKey
         }
     }
 
@@ -75,6 +76,7 @@ final class SuggestionEngine {
                 return nil
             }
             return url
+        case .openAI: return URL(string: "https://api.openai.com/v1/chat/completions")
         }
     }
 
@@ -83,6 +85,7 @@ final class SuggestionEngine {
         switch settings.llmProvider {
         case .openRouter: settings.selectedModel
         case .ollama: settings.ollamaLLMModel
+        case .openAI: settings.openAIModel
         }
     }
 
@@ -100,6 +103,8 @@ final class SuggestionEngine {
             guard !settings.openRouterApiKey.isEmpty else { return }
         case .ollama:
             guard llmBaseURL != nil else { return }
+        case .openAI:
+            guard !settings.openAIApiKey.isEmpty else { return }
         }
 
         currentTask = Task {
