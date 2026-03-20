@@ -7,7 +7,6 @@ import CoreAudio
 enum LLMProvider: String, CaseIterable, Identifiable {
     case openRouter
     case ollama
-    case openAI
 
     var id: String { rawValue }
 
@@ -15,7 +14,6 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         switch self {
         case .openRouter: "OpenRouter"
         case .ollama: "Ollama"
-        case .openAI: "OpenAI"
         }
     }
 }
@@ -105,20 +103,6 @@ enum EmbeddingProvider: String, CaseIterable, Identifiable {
         case .voyageAI: "Voyage AI"
         case .ollama: "Ollama"
         case .openAICompatible: "OpenAI Compatible"
-        }
-    }
-}
-
-enum AudioSourceMode: String, CaseIterable, Identifiable {
-    case systemAudio
-    case zoomBot
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .systemAudio: "Local Capture"
-        case .zoomBot: "Zoom Bot"
         }
     }
 }
@@ -284,28 +268,6 @@ final class AppSettings {
         }
     }
 
-    @ObservationIgnored nonisolated(unsafe) private var _openAIApiKey: String
-    var openAIApiKey: String {
-        get { access(keyPath: \.openAIApiKey); return _openAIApiKey }
-        set {
-            withMutation(keyPath: \.openAIApiKey) {
-                _openAIApiKey = newValue
-                KeychainHelper.save(key: "openAIApiKey", value: newValue)
-            }
-        }
-    }
-
-    @ObservationIgnored nonisolated(unsafe) private var _openAIModel: String
-    var openAIModel: String {
-        get { access(keyPath: \.openAIModel); return _openAIModel }
-        set {
-            withMutation(keyPath: \.openAIModel) {
-                _openAIModel = newValue
-                UserDefaults.standard.set(newValue, forKey: "openAIModel")
-            }
-        }
-    }
-
     @ObservationIgnored nonisolated(unsafe) private var _openAIEmbedBaseURL: String
     var openAIEmbedBaseURL: String {
         get { access(keyPath: \.openAIEmbedBaseURL); return _openAIEmbedBaseURL }
@@ -387,39 +349,6 @@ final class AppSettings {
         }
     }
 
-    @ObservationIgnored nonisolated(unsafe) private var _audioSourceMode: AudioSourceMode
-    var audioSourceMode: AudioSourceMode {
-        get { access(keyPath: \.audioSourceMode); return _audioSourceMode }
-        set {
-            withMutation(keyPath: \.audioSourceMode) {
-                _audioSourceMode = newValue
-                UserDefaults.standard.set(newValue.rawValue, forKey: "audioSourceMode")
-            }
-        }
-    }
-
-    @ObservationIgnored nonisolated(unsafe) private var _botServerURL: String
-    var botServerURL: String {
-        get { access(keyPath: \.botServerURL); return _botServerURL }
-        set {
-            withMutation(keyPath: \.botServerURL) {
-                _botServerURL = newValue
-                UserDefaults.standard.set(newValue, forKey: "botServerURL")
-            }
-        }
-    }
-
-    @ObservationIgnored nonisolated(unsafe) private var _botDisplayName: String
-    var botDisplayName: String {
-        get { access(keyPath: \.botDisplayName); return _botDisplayName }
-        set {
-            withMutation(keyPath: \.botDisplayName) {
-                _botDisplayName = newValue
-                UserDefaults.standard.set(newValue, forKey: "botDisplayName")
-            }
-        }
-    }
-
     /// When true, all app windows are invisible to screen sharing / recording.
     @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
     var hideFromScreenShare: Bool {
@@ -429,6 +358,28 @@ final class AppSettings {
                 _hideFromScreenShare = newValue
                 UserDefaults.standard.set(newValue, forKey: "hideFromScreenShare")
                 applyScreenShareVisibility()
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _projects: [String]
+    var projects: [String] {
+        get { access(keyPath: \.projects); return _projects }
+        set {
+            withMutation(keyPath: \.projects) {
+                _projects = newValue
+                UserDefaults.standard.set(newValue, forKey: "projects")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _activeProject: String?
+    var activeProject: String? {
+        get { access(keyPath: \.activeProject); return _activeProject }
+        set {
+            withMutation(keyPath: \.activeProject) {
+                _activeProject = newValue
+                UserDefaults.standard.set(newValue, forKey: "activeProject")
             }
         }
     }
@@ -455,8 +406,6 @@ final class AppSettings {
         self._inputDeviceID = AudioDeviceID(defaults.integer(forKey: "inputDeviceID"))
         self._openRouterApiKey = KeychainHelper.load(key: "openRouterApiKey") ?? ""
         self._voyageApiKey = KeychainHelper.load(key: "voyageApiKey") ?? ""
-        self._openAIApiKey = KeychainHelper.load(key: "openAIApiKey") ?? ""
-        self._openAIModel = defaults.string(forKey: "openAIModel") ?? "gpt-4o"
         self._llmProvider = LLMProvider(rawValue: defaults.string(forKey: "llmProvider") ?? "") ?? .openRouter
         self._embeddingProvider = EmbeddingProvider(rawValue: defaults.string(forKey: "embeddingProvider") ?? "") ?? .voyageAI
         self._ollamaBaseURL = defaults.string(forKey: "ollamaBaseURL") ?? "http://localhost:11434"
@@ -469,11 +418,8 @@ final class AppSettings {
         self._saveAudioRecording = defaults.bool(forKey: "saveAudioRecording")
         self._enableTranscriptRefinement = defaults.bool(forKey: "enableTranscriptRefinement")
 
-        self._audioSourceMode = AudioSourceMode(
-            rawValue: defaults.string(forKey: "audioSourceMode") ?? ""
-        ) ?? .systemAudio
-        self._botServerURL = defaults.string(forKey: "botServerURL") ?? "http://localhost:8080"
-        self._botDisplayName = defaults.string(forKey: "botDisplayName") ?? "OpenOats Notetaker"
+        self._projects = defaults.stringArray(forKey: "projects") ?? []
+        self._activeProject = defaults.string(forKey: "activeProject")
 
         // Default to true (shown) if key has never been set
         if defaults.object(forKey: "showLiveTranscript") == nil {
@@ -686,6 +632,37 @@ final class AppSettings {
         return URL(fileURLWithPath: kbFolderPath)
     }
 
+    var activeProjectFolderURL: URL? {
+        guard let project = activeProject, !project.isEmpty else { return nil }
+        return URL(fileURLWithPath: notesFolderPath).appendingPathComponent(project)
+    }
+
+    var effectiveKBFolderURL: URL? {
+        if let projectURL = activeProjectFolderURL {
+            return projectURL
+        }
+        return kbFolderURL
+    }
+
+    var effectiveOutputDirectory: URL {
+        if let projectURL = activeProjectFolderURL {
+            return projectURL
+        }
+        return URL(fileURLWithPath: notesFolderPath)
+    }
+
+    func createProject(_ name: String) {
+        guard !name.isEmpty, !projects.contains(name) else { return }
+        let folderURL = URL(fileURLWithPath: notesFolderPath).appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        projects.append(name)
+    }
+
+    func deleteProject(_ name: String) {
+        projects.removeAll { $0 == name }
+        if activeProject == name { activeProject = nil }
+    }
+
     var locale: Locale {
         Locale(identifier: transcriptionLocale)
     }
@@ -700,7 +677,6 @@ final class AppSettings {
         switch llmProvider {
         case .openRouter: raw = selectedModel
         case .ollama: raw = ollamaLLMModel
-        case .openAI: raw = openAIModel
         }
         return raw.split(separator: "/").last.map(String.init) ?? raw
     }
