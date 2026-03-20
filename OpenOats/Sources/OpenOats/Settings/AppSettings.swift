@@ -362,6 +362,28 @@ final class AppSettings {
         }
     }
 
+    @ObservationIgnored nonisolated(unsafe) private var _projects: [String]
+    var projects: [String] {
+        get { access(keyPath: \.projects); return _projects }
+        set {
+            withMutation(keyPath: \.projects) {
+                _projects = newValue
+                UserDefaults.standard.set(newValue, forKey: "projects")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _activeProject: String?
+    var activeProject: String? {
+        get { access(keyPath: \.activeProject); return _activeProject }
+        set {
+            withMutation(keyPath: \.activeProject) {
+                _activeProject = newValue
+                UserDefaults.standard.set(newValue, forKey: "activeProject")
+            }
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
 
@@ -395,6 +417,9 @@ final class AppSettings {
         self._hasAcknowledgedRecordingConsent = defaults.bool(forKey: "hasAcknowledgedRecordingConsent")
         self._saveAudioRecording = defaults.bool(forKey: "saveAudioRecording")
         self._enableTranscriptRefinement = defaults.bool(forKey: "enableTranscriptRefinement")
+
+        self._projects = defaults.stringArray(forKey: "projects") ?? []
+        self._activeProject = defaults.string(forKey: "activeProject")
 
         // Default to true (shown) if key has never been set
         if defaults.object(forKey: "showLiveTranscript") == nil {
@@ -605,6 +630,37 @@ final class AppSettings {
     var kbFolderURL: URL? {
         guard !kbFolderPath.isEmpty else { return nil }
         return URL(fileURLWithPath: kbFolderPath)
+    }
+
+    var activeProjectFolderURL: URL? {
+        guard let project = activeProject, !project.isEmpty else { return nil }
+        return URL(fileURLWithPath: notesFolderPath).appendingPathComponent(project)
+    }
+
+    var effectiveKBFolderURL: URL? {
+        if let projectURL = activeProjectFolderURL {
+            return projectURL
+        }
+        return kbFolderURL
+    }
+
+    var effectiveOutputDirectory: URL {
+        if let projectURL = activeProjectFolderURL {
+            return projectURL
+        }
+        return URL(fileURLWithPath: notesFolderPath)
+    }
+
+    func createProject(_ name: String) {
+        guard !name.isEmpty, !projects.contains(name) else { return }
+        let folderURL = URL(fileURLWithPath: notesFolderPath).appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        projects.append(name)
+    }
+
+    func deleteProject(_ name: String) {
+        projects.removeAll { $0 == name }
+        if activeProject == name { activeProject = nil }
     }
 
     var locale: Locale {
