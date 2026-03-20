@@ -29,6 +29,8 @@ struct ContentView: View {
         var transcriptionModel: TranscriptionModel = .parakeetV2
         var inputDeviceID: AudioDeviceID = 0
         var audioSourceMode: AudioSourceMode = .systemAudio
+        var projects: [String] = []
+        var activeProject: String?
     }
 
     @Bindable var settings: AppSettings
@@ -57,6 +59,7 @@ struct ContentView: View {
     @State private var observedVoyageApiKey = ""
     @State private var observedTranscriptionModel: TranscriptionModel = .parakeetV2
     @State private var observedInputDeviceID: AudioDeviceID = 0
+    @State private var observedActiveProject: String?
     @State private var isHoveringNotes = false
     @State private var isHoveringCopy = false
 
@@ -140,6 +143,28 @@ struct ContentView: View {
                 )
 
                 Divider()
+            }
+
+            // Project picker (only shown if projects exist)
+            if !viewState.projects.isEmpty {
+                HStack(spacing: 8) {
+                    Text("Project:")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+
+                    Picker("", selection: Binding(
+                        get: { viewState.activeProject ?? "" },
+                        set: { settings.activeProject = $0.isEmpty ? nil : $0 }
+                    )) {
+                        Text("All Notes").tag("")
+                        ForEach(viewState.projects, id: \.self) { project in
+                            Text(project).tag(project)
+                        }
+                    }
+                    .frame(maxWidth: 200)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
             }
 
             // Post-session banner
@@ -355,6 +380,12 @@ struct ContentView: View {
         }
 
         Task {
+            // Scope output to active project folder
+            let outputDir = settings.effectiveOutputDirectory
+            try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+            await transcriptLogger?.updateDirectory(outputDir)
+            audioRecorder?.updateDirectory(outputDir)
+
             suggestionEngine?.clear()
             await coordinator.startSession(transcriptStore: transcriptStore)
             await transcriptLogger?.startSession()
@@ -394,7 +425,7 @@ struct ContentView: View {
     }
 
     private func indexKBIfNeeded() {
-        guard let url = settings.kbFolderURL, let kb = knowledgeBase else { return }
+        guard let url = settings.effectiveKBFolderURL, let kb = knowledgeBase else { return }
         Task {
             kb.clear()
             await kb.index(folderURL: url)
@@ -525,6 +556,8 @@ struct ContentView: View {
         nextViewState.transcriptionModel = settings.transcriptionModel
         nextViewState.inputDeviceID = settings.inputDeviceID
         nextViewState.audioSourceMode = settings.audioSourceMode
+        nextViewState.projects = settings.projects
+        nextViewState.activeProject = settings.activeProject
 
         viewState = nextViewState
     }
@@ -568,6 +601,11 @@ struct ContentView: View {
                     transcriptionEngine?.restartMic(inputDeviceID: currentViewState.inputDeviceID)
                 }
             }
+        }
+
+        if currentViewState.activeProject != observedActiveProject {
+            observedActiveProject = currentViewState.activeProject
+            indexKBIfNeeded()
         }
 
         let utteranceCount = currentViewState.utterances.count
