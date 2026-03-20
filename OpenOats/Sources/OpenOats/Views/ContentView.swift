@@ -464,6 +464,7 @@ struct ContentView: View {
         let activeModelRaw = switch settings.llmProvider {
         case .openRouter: settings.selectedModel
         case .ollama: settings.ollamaLLMModel
+        case .openAI: settings.openAIModel
         }
 
         var nextViewState = ViewState()

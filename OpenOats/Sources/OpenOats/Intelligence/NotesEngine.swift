@@ -56,6 +56,10 @@ final class NotesEngine {
             }
             baseURL = ollamaURL
             model = settings.ollamaLLMModel
+        case .openAI:
+            apiKey = settings.openAIApiKey.isEmpty ? nil : settings.openAIApiKey
+            baseURL = URL(string: "https://api.openai.com/v1/chat/completions")
+            model = settings.openAIModel
         }
 
         let transcriptText = formatTranscript(transcript)
