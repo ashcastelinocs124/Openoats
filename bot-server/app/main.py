@@ -9,7 +9,7 @@ from .session_manager import SessionManager
 class Settings(BaseSettings):
     zoom_sdk_key: str = ""
     zoom_sdk_secret: str = ""
-    bot_name: str = "OpenOats Notetaker"
+    bot_name: str = "Openola Notetaker"
     host: str = "0.0.0.0"
     port: int = 8080
 
@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-app = FastAPI(title="OpenOats Bot Server")
+app = FastAPI(title="Openola Bot Server")
 session_manager = SessionManager()
 
 

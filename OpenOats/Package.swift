@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenOats",
+    name: "Openola",
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.7.9"),

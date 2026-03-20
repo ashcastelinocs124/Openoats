@@ -73,7 +73,7 @@ struct ContentView: View {
         return VStack(spacing: 0) {
             // Compact header
             HStack {
-                Text("OpenOats")
+                Text("Openola")
                     .font(.system(size: 13, weight: .semibold))
 
                 Spacer()
@@ -104,6 +104,15 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .onHover { hovering in isHoveringNotes = hovering }
                 .help("View past meeting notes")
+
+                SettingsLink {
+                    Image(systemName: "gear")
+                        .font(.system(size: 12))
+                        .padding(4)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Settings")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

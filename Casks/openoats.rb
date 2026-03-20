@@ -1,11 +1,11 @@
-cask "openoats" do
+cask "openola" do
   version "1.11.1"
   sha256 "7d519a4e4a02756f3234577b709706791aee1a689f74bbae0d9f01af30f22431"
 
-  url "https://github.com/yazinsai/OpenOats/releases/download/v#{version}/OpenOats.dmg"
-  name "OpenOats"
+  url "https://github.com/yazinsai/Openola/releases/download/v#{version}/Openola.dmg"
+  name "Openola"
   desc "Real-time meeting copilot"
-  homepage "https://github.com/yazinsai/OpenOats"
+  homepage "https://github.com/yazinsai/Openola"
 
   livecheck do
     url :url
@@ -15,14 +15,14 @@ cask "openoats" do
   auto_updates true
   depends_on macos: ">= :sequoia"
 
-  app "OpenOats.app"
+  app "Openola.app"
 
   zap trash: [
-    "~/Library/Application Support/OpenOats",
-    "~/Library/Caches/com.openoats.app",
-    "~/Library/HTTPStorages/com.openoats.app",
-    "~/Library/Preferences/com.openoats.app.plist",
-    "~/Library/Saved Application State/com.openoats.app.savedState",
+    "~/Library/Application Support/Openola",
+    "~/Library/Caches/com.openola.app",
+    "~/Library/HTTPStorages/com.openola.app",
+    "~/Library/Preferences/com.openola.app.plist",
+    "~/Library/Saved Application State/com.openola.app.savedState",
     "~/Library/Caches/com.opengranola.app",
     "~/Library/HTTPStorages/com.opengranola.app",
     "~/Library/Preferences/com.opengranola.app.plist",

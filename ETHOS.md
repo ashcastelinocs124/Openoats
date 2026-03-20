@@ -1,10 +1,10 @@
-# OpenOats Autonomous Repo Policy
+# Openola Autonomous Repo Policy
 
-This document defines how autonomous agents triage issues, review pull requests, merge changes, and cut releases for OpenOats. It is meant to be machine-operable.
+This document defines how autonomous agents triage issues, review pull requests, merge changes, and cut releases for Openola. It is meant to be machine-operable.
 
 ## Product Guardrails
 
-OpenOats is a local-first, macOS-native meeting copilot. Autonomous decisions should preserve these defaults:
+Openola is a local-first, macOS-native meeting copilot. Autonomous decisions should preserve these defaults:
 
 - Privacy by default
 - Simplicity over features
@@ -263,7 +263,7 @@ Run roughly every 30 minutes:
 
 ## Repo-Specific High-Risk Rules
 
-For OpenOats, treat the following as `risk:high` by default:
+For Openola, treat the following as `risk:high` by default:
 
 - Changes to recording consent and legal acknowledgment
 - Changes to privacy defaults or what is sent to cloud providers by default

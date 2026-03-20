@@ -7,6 +7,7 @@ import CoreAudio
 enum LLMProvider: String, CaseIterable, Identifiable {
     case openRouter
     case ollama
+    case openAI
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         switch self {
         case .openRouter: "OpenRouter"
         case .ollama: "Ollama"
+        case .openAI: "OpenAI"
         }
     }
 }
@@ -103,6 +105,20 @@ enum EmbeddingProvider: String, CaseIterable, Identifiable {
         case .voyageAI: "Voyage AI"
         case .ollama: "Ollama"
         case .openAICompatible: "OpenAI Compatible"
+        }
+    }
+}
+
+enum AudioSourceMode: String, CaseIterable, Identifiable {
+    case systemAudio
+    case zoomBot
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .systemAudio: "Local Capture"
+        case .zoomBot: "Zoom Bot"
         }
     }
 }
@@ -268,6 +284,28 @@ final class AppSettings {
         }
     }
 
+    @ObservationIgnored nonisolated(unsafe) private var _openAIApiKey: String
+    var openAIApiKey: String {
+        get { access(keyPath: \.openAIApiKey); return _openAIApiKey }
+        set {
+            withMutation(keyPath: \.openAIApiKey) {
+                _openAIApiKey = newValue
+                KeychainHelper.save(key: "openAIApiKey", value: newValue)
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _openAIModel: String
+    var openAIModel: String {
+        get { access(keyPath: \.openAIModel); return _openAIModel }
+        set {
+            withMutation(keyPath: \.openAIModel) {
+                _openAIModel = newValue
+                UserDefaults.standard.set(newValue, forKey: "openAIModel")
+            }
+        }
+    }
+
     @ObservationIgnored nonisolated(unsafe) private var _openAIEmbedBaseURL: String
     var openAIEmbedBaseURL: String {
         get { access(keyPath: \.openAIEmbedBaseURL); return _openAIEmbedBaseURL }
@@ -349,36 +387,35 @@ final class AppSettings {
         }
     }
 
-    /// User-defined project names for organizing meetings.
-    @ObservationIgnored nonisolated(unsafe) private var _projects: [String]
-    var projects: [String] {
-        get { access(keyPath: \.projects); return _projects }
+    @ObservationIgnored nonisolated(unsafe) private var _audioSourceMode: AudioSourceMode
+    var audioSourceMode: AudioSourceMode {
+        get { access(keyPath: \.audioSourceMode); return _audioSourceMode }
         set {
-            withMutation(keyPath: \.projects) {
-                _projects = newValue
-                UserDefaults.standard.set(newValue, forKey: "projects")
+            withMutation(keyPath: \.audioSourceMode) {
+                _audioSourceMode = newValue
+                UserDefaults.standard.set(newValue.rawValue, forKey: "audioSourceMode")
             }
         }
     }
 
-    func createProject(_ name: String) {
-        guard !name.isEmpty, !projects.contains(name) else { return }
-        projects.append(name)
-    }
-
-    func deleteProject(_ name: String) {
-        projects.removeAll { $0 == name }
-    }
-
-    /// When true, all app windows are invisible to screen sharing / recording.
-    @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
-    var hideFromScreenShare: Bool {
-        get { access(keyPath: \.hideFromScreenShare); return _hideFromScreenShare }
+    @ObservationIgnored nonisolated(unsafe) private var _botServerURL: String
+    var botServerURL: String {
+        get { access(keyPath: \.botServerURL); return _botServerURL }
         set {
-            withMutation(keyPath: \.hideFromScreenShare) {
-                _hideFromScreenShare = newValue
-                UserDefaults.standard.set(newValue, forKey: "hideFromScreenShare")
-                applyScreenShareVisibility()
+            withMutation(keyPath: \.botServerURL) {
+                _botServerURL = newValue
+                UserDefaults.standard.set(newValue, forKey: "botServerURL")
+            }
+        }
+    }
+
+    @ObservationIgnored nonisolated(unsafe) private var _botDisplayName: String
+    var botDisplayName: String {
+        get { access(keyPath: \.botDisplayName); return _botDisplayName }
+        set {
+            withMutation(keyPath: \.botDisplayName) {
+                _botDisplayName = newValue
+                UserDefaults.standard.set(newValue, forKey: "botDisplayName")
             }
         }
     }
@@ -405,6 +442,31 @@ final class AppSettings {
         }
     }
 
+    func createProject(_ name: String) {
+        guard !name.isEmpty, !projects.contains(name) else { return }
+        let folderURL = URL(fileURLWithPath: notesFolderPath).appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        projects.append(name)
+    }
+
+    func deleteProject(_ name: String) {
+        projects.removeAll { $0 == name }
+        if activeProject == name { activeProject = nil }
+    }
+
+    /// When true, all app windows are invisible to screen sharing / recording.
+    @ObservationIgnored nonisolated(unsafe) private var _hideFromScreenShare: Bool
+    var hideFromScreenShare: Bool {
+        get { access(keyPath: \.hideFromScreenShare); return _hideFromScreenShare }
+        set {
+            withMutation(keyPath: \.hideFromScreenShare) {
+                _hideFromScreenShare = newValue
+                UserDefaults.standard.set(newValue, forKey: "hideFromScreenShare")
+                applyScreenShareVisibility()
+            }
+        }
+    }
+
     init() {
         let defaults = UserDefaults.standard
 
@@ -412,12 +474,12 @@ final class AppSettings {
         Self.migrateFromOldBundleIfNeeded(defaults: defaults)
         Self.migrateFromOpenGranolaIfNeeded(defaults: defaults)
         Self.migrateKeychainServiceIfNeeded(defaults: defaults)
+        Self.migrateFromOpenOatsIfNeeded(defaults: defaults)
 
-        self._projects = defaults.stringArray(forKey: "projects") ?? []
         self._kbFolderPath = defaults.string(forKey: "kbFolderPath") ?? ""
 
         let defaultNotesPath = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Documents/OpenOats").path
+            .appendingPathComponent("Documents/Openola").path
         self._notesFolderPath = defaults.string(forKey: "notesFolderPath") ?? defaultNotesPath
         self._selectedModel = defaults.string(forKey: "selectedModel") ?? "google/gemini-3-flash-preview"
         self._transcriptionLocale = defaults.string(forKey: "transcriptionLocale") ?? "en-US"
@@ -428,6 +490,8 @@ final class AppSettings {
         self._inputDeviceID = AudioDeviceID(defaults.integer(forKey: "inputDeviceID"))
         self._openRouterApiKey = KeychainHelper.load(key: "openRouterApiKey") ?? ""
         self._voyageApiKey = KeychainHelper.load(key: "voyageApiKey") ?? ""
+        self._openAIApiKey = KeychainHelper.load(key: "openAIApiKey") ?? ""
+        self._openAIModel = defaults.string(forKey: "openAIModel") ?? "gpt-4o"
         self._llmProvider = LLMProvider(rawValue: defaults.string(forKey: "llmProvider") ?? "") ?? .openRouter
         self._embeddingProvider = EmbeddingProvider(rawValue: defaults.string(forKey: "embeddingProvider") ?? "") ?? .voyageAI
         self._ollamaBaseURL = defaults.string(forKey: "ollamaBaseURL") ?? "http://localhost:11434"
@@ -440,6 +504,11 @@ final class AppSettings {
         self._saveAudioRecording = defaults.bool(forKey: "saveAudioRecording")
         self._enableTranscriptRefinement = defaults.bool(forKey: "enableTranscriptRefinement")
 
+        self._audioSourceMode = AudioSourceMode(
+            rawValue: defaults.string(forKey: "audioSourceMode") ?? ""
+        ) ?? .systemAudio
+        self._botServerURL = defaults.string(forKey: "botServerURL") ?? "http://localhost:8080"
+        self._botDisplayName = defaults.string(forKey: "botDisplayName") ?? "Openola Notetaker"
         self._projects = defaults.stringArray(forKey: "projects") ?? []
         self._activeProject = defaults.string(forKey: "activeProject")
 
@@ -538,7 +607,7 @@ final class AppSettings {
     }
 
     /// Migrate file-backed state (sessions, templates, KB cache, transcripts)
-    /// from ~/Library/Application Support/OpenGranola/ to OpenOats/ and
+    /// from ~/Library/Application Support/OpenGranola/ to Openola/ and
     /// handle the implicit KB folder default.
     private static func migrateFilesFromOpenGranola(defaults: UserDefaults) {
         let fm = FileManager.default
@@ -546,7 +615,7 @@ final class AppSettings {
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
 
         let oldAppSupportDir = appSupport.appendingPathComponent("OpenGranola")
-        let newAppSupportDir = appSupport.appendingPathComponent("OpenOats")
+        let newAppSupportDir = appSupport.appendingPathComponent("Openola")
 
         // Migrate Application Support: sessions/, templates.json, kb_cache.json
         if fm.fileExists(atPath: oldAppSupportDir.path) {
@@ -577,7 +646,7 @@ final class AppSettings {
         // KB folder: leave unset by default. Only preserve an explicitly-set path
         // that pointed at the old OpenGranola directory (user chose it themselves).
         let oldDocDir = home.appendingPathComponent("Documents/OpenGranola")
-        let newDocDir = home.appendingPathComponent("Documents/OpenOats")
+        let newDocDir = home.appendingPathComponent("Documents/Openola")
 
         // Migrate notes folder: if the old default directory has content,
         // use it as the notes folder so transcript archives stay accessible.
@@ -609,7 +678,7 @@ final class AppSettings {
     }
 
     /// Migrate keychain entries from the old "com.opengranola.app" service to the
-    /// current "com.openoats.app" service. Needed for existing users whose keychain
+    /// current "com.openola.app" service. Needed for existing users whose keychain
     /// was written under the previous bundle ID.
     private static func migrateKeychainServiceIfNeeded(defaults: UserDefaults) {
         let migrationKey = "didMigrateKeychainToOpenOats"
@@ -622,6 +691,98 @@ final class AppSettings {
             if KeychainHelper.load(key: key) == nil,
                let oldValue = loadKeychain(service: oldService, key: key) {
                 KeychainHelper.save(key: key, value: oldValue)
+            }
+        }
+    }
+
+    /// Migrate settings and keychain from the previous "OpenOats" (com.openoats.app) bundle.
+    private static func migrateFromOpenOatsIfNeeded(defaults: UserDefaults) {
+        let migrationKey = "didMigrateFromOpenOats"
+        guard !defaults.bool(forKey: migrationKey) else { return }
+        defer { defaults.set(true, forKey: migrationKey) }
+
+        // --- Migrate UserDefaults ---
+        if let oldDefaults = UserDefaults(suiteName: "com.openoats.app") {
+            let keysToMigrate = [
+                "kbFolderPath", "notesFolderPath", "selectedModel", "transcriptionLocale",
+                "transcriptionModel", "transcriptionCustomVocabulary", "inputDeviceID",
+                "llmProvider", "embeddingProvider", "ollamaBaseURL", "ollamaLLMModel",
+                "ollamaEmbedModel", "openAIModel", "openAIEmbedBaseURL", "openAIEmbedModel",
+                "hideFromScreenShare", "showLiveTranscript", "saveAudioRecording",
+                "enableTranscriptRefinement", "audioSourceMode", "botServerURL", "botDisplayName",
+                "isTranscriptExpanded", "hasCompletedOnboarding", "hasAcknowledgedRecordingConsent",
+                "projects", "activeProject"
+            ]
+            for key in keysToMigrate {
+                if let value = oldDefaults.object(forKey: key), defaults.object(forKey: key) == nil {
+                    defaults.set(value, forKey: key)
+                }
+            }
+        }
+
+        // --- Migrate Keychain ---
+        let oldService = "com.openoats.app"
+        let keychainKeys = ["openRouterApiKey", "voyageApiKey", "openAIApiKey", "openAIEmbedApiKey"]
+        for key in keychainKeys {
+            if KeychainHelper.load(key: key) == nil,
+               let oldValue = loadKeychain(service: oldService, key: key) {
+                KeychainHelper.save(key: key, value: oldValue)
+            }
+        }
+
+        // --- Migrate file-backed state ---
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let home = fm.homeDirectoryForCurrentUser
+
+        let oldAppSupportDir = appSupport.appendingPathComponent("OpenOats")
+        let newAppSupportDir = appSupport.appendingPathComponent("Openola")
+
+        if fm.fileExists(atPath: oldAppSupportDir.path) {
+            try? fm.createDirectory(at: newAppSupportDir, withIntermediateDirectories: true)
+
+            let oldSessions = oldAppSupportDir.appendingPathComponent("sessions")
+            let newSessions = newAppSupportDir.appendingPathComponent("sessions")
+            if fm.fileExists(atPath: oldSessions.path) && !fm.fileExists(atPath: newSessions.path) {
+                try? fm.moveItem(at: oldSessions, to: newSessions)
+            }
+
+            let oldTemplates = oldAppSupportDir.appendingPathComponent("templates.json")
+            let newTemplates = newAppSupportDir.appendingPathComponent("templates.json")
+            if fm.fileExists(atPath: oldTemplates.path) && !fm.fileExists(atPath: newTemplates.path) {
+                try? fm.moveItem(at: oldTemplates, to: newTemplates)
+            }
+
+            let oldCache = oldAppSupportDir.appendingPathComponent("kb_cache.json")
+            let newCache = newAppSupportDir.appendingPathComponent("kb_cache.json")
+            if fm.fileExists(atPath: oldCache.path) && !fm.fileExists(atPath: newCache.path) {
+                try? fm.moveItem(at: oldCache, to: newCache)
+            }
+        }
+
+        // Migrate notes folder: ~/Documents/OpenOats/ → ~/Documents/Openola/
+        let oldDocDir = home.appendingPathComponent("Documents/OpenOats")
+        let newDocDir = home.appendingPathComponent("Documents/Openola")
+        if defaults.string(forKey: "notesFolderPath") == nil {
+            if fm.fileExists(atPath: oldDocDir.path) {
+                let contents = (try? fm.contentsOfDirectory(atPath: oldDocDir.path)) ?? []
+                if !contents.isEmpty {
+                    defaults.set(oldDocDir.path, forKey: "notesFolderPath")
+                }
+            }
+        }
+
+        let activeKB = defaults.string(forKey: "kbFolderPath") ?? ""
+        let activeNotes = defaults.string(forKey: "notesFolderPath") ?? ""
+        if fm.fileExists(atPath: oldDocDir.path) && oldDocDir.path != activeKB && oldDocDir.path != activeNotes {
+            try? fm.createDirectory(at: newDocDir, withIntermediateDirectories: true)
+            if let files = try? fm.contentsOfDirectory(at: oldDocDir, includingPropertiesForKeys: nil) {
+                for file in files where file.pathExtension == "txt" {
+                    let dest = newDocDir.appendingPathComponent(file.lastPathComponent)
+                    if !fm.fileExists(atPath: dest.path) {
+                        try? fm.moveItem(at: file, to: dest)
+                    }
+                }
             }
         }
     }
@@ -660,29 +821,13 @@ final class AppSettings {
     }
 
     var effectiveKBFolderURL: URL? {
-        if let projectURL = activeProjectFolderURL {
-            return projectURL
-        }
+        if let projectURL = activeProjectFolderURL { return projectURL }
         return kbFolderURL
     }
 
     var effectiveOutputDirectory: URL {
-        if let projectURL = activeProjectFolderURL {
-            return projectURL
-        }
+        if let projectURL = activeProjectFolderURL { return projectURL }
         return URL(fileURLWithPath: notesFolderPath)
-    }
-
-    func createProject(_ name: String) {
-        guard !name.isEmpty, !projects.contains(name) else { return }
-        let folderURL = URL(fileURLWithPath: notesFolderPath).appendingPathComponent(name)
-        try? FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
-        projects.append(name)
-    }
-
-    func deleteProject(_ name: String) {
-        projects.removeAll { $0 == name }
-        if activeProject == name { activeProject = nil }
     }
 
     var locale: Locale {
@@ -699,6 +844,7 @@ final class AppSettings {
         switch llmProvider {
         case .openRouter: raw = selectedModel
         case .ollama: raw = ollamaLLMModel
+        case .openAI: raw = openAIModel
         }
         return raw.split(separator: "/").last.map(String.init) ?? raw
     }
@@ -708,7 +854,7 @@ final class AppSettings {
 // MARK: - Keychain Helper
 
 enum KeychainHelper {
-    private static let service = "com.openoats.app"
+    private static let service = "com.openola.app"
 
     static func save(key: String, value: String) {
         guard let data = value.data(using: .utf8) else { return }

@@ -9,7 +9,7 @@ fi
 VERSION="$1"
 SHA256="$2"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-CASK_PATH="$ROOT_DIR/Casks/openoats.rb"
+CASK_PATH="$ROOT_DIR/Casks/openola.rb"
 
 if [[ ! -f "$CASK_PATH" ]]; then
   echo "Cask not found at $CASK_PATH" >&2

@@ -2,7 +2,7 @@
 import Foundation
 import os
 
-private let botLog = Logger(subsystem: "com.openoats", category: "ZoomBot")
+private let botLog = Logger(subsystem: "com.openola", category: "ZoomBot")
 
 /// Receives PCM audio from the bot server over WebSocket and produces
 /// an AsyncStream<AVAudioPCMBuffer> compatible with TranscriptionEngine.

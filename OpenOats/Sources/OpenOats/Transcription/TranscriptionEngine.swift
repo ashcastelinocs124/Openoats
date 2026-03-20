@@ -4,10 +4,10 @@ import FluidAudio
 import Observation
 import os
 
-/// Simple file logger for diagnostics — writes to /tmp/openoats.log
+/// Simple file logger for diagnostics — writes to /tmp/openola.log
 func diagLog(_ msg: String) {
     let line = "\(Date()): \(msg)\n"
-    let path = "/tmp/openoats.log"
+    let path = "/tmp/openola.log"
     if let fh = FileHandle(forWritingAtPath: path) {
         fh.seekToEndOfFile()
         fh.write(line.data(using: .utf8)!)
@@ -743,7 +743,7 @@ final class TranscriptionEngine {
         guard !customVocabularyText.isEmpty else { return nil }
 
         let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("openoats-custom-vocabulary-\(UUID().uuidString).txt")
+            .appendingPathComponent("openola-custom-vocabulary-\(UUID().uuidString).txt")
 
         try customVocabularyText.write(to: tempURL, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: tempURL) }

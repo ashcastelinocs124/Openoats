@@ -79,7 +79,7 @@ struct SettingsView: View {
             }
 
             Section("Knowledge Base") {
-                Text("Optional. Point this to a folder of notes, docs, or reference material (.md, .txt). During meetings, OpenOats searches this folder to surface relevant context and talking points.")
+                Text("Optional. Point this to a folder of notes, docs, or reference material (.md, .txt). During meetings, Openola searches this folder to surface relevant context and talking points.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
 
@@ -247,7 +247,7 @@ struct SettingsView: View {
 
                     ZStack(alignment: .topLeading) {
                         if settings.transcriptionCustomVocabulary.isEmpty {
-                            Text("One term per line. Optional aliases: OpenOats: open oats")
+                            Text("One term per line. Optional aliases: Openola: openola")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.quaternary)
                                 .padding(.top, 6)

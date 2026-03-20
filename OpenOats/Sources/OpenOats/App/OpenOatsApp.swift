@@ -38,7 +38,7 @@ struct OpenOatsApp: App {
                 .keyboardShortcut("m", modifiers: [.command, .shift])
 
                 Button("GitHub Repository...") {
-                    if let url = URL(string: "https://github.com/yazinsai/OpenOats") {
+                    if let url = URL(string: "https://github.com/yazinsai/Openola") {
                         NSWorkspace.shared.open(url)
                     }
                 }

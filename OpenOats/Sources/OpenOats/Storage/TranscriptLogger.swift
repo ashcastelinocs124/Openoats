@@ -9,7 +9,7 @@ actor TranscriptLogger {
 
     init(directory: URL? = nil) {
         self.directory = directory ?? FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Documents/OpenOats", isDirectory: true)
+            .appendingPathComponent("Documents/Openola", isDirectory: true)
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
     }
 
@@ -28,7 +28,7 @@ actor TranscriptLogger {
         let headerFmt = DateFormatter()
         headerFmt.dateStyle = .medium
         headerFmt.timeStyle = .short
-        sessionHeader = "OpenOats - \(headerFmt.string(from: now))\n\n"
+        sessionHeader = "Openola - \(headerFmt.string(from: now))\n\n"
 
         FileManager.default.createFile(atPath: currentFile!.path, contents: sessionHeader.data(using: .utf8))
         fileHandle = try? FileHandle(forWritingTo: currentFile!)

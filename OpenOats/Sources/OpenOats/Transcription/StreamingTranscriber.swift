@@ -16,7 +16,7 @@ final class StreamingTranscriber: @unchecked Sendable {
     private let speaker: Speaker
     private let onPartial: @Sendable (String) -> Void
     private let onFinal: @Sendable (String) -> Void
-    private let log = Logger(subsystem: "com.openoats", category: "StreamingTranscriber")
+    private let log = Logger(subsystem: "com.openola", category: "StreamingTranscriber")
 
     /// Resampler from source format to 16kHz mono Float32.
     private var converter: AVAudioConverter?

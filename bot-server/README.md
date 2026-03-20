@@ -1,6 +1,6 @@
-# OpenOats Bot Server
+# Openola Bot Server
 
-A lightweight server that joins Zoom meetings as a bot participant and streams meeting audio to the OpenOats Mac app over WebSocket. The Mac app transcribes the audio locally — no audio ever leaves the user's machine via this server.
+A lightweight server that joins Zoom meetings as a bot participant and streams meeting audio to the Openola Mac app over WebSocket. The Mac app transcribes the audio locally — no audio ever leaves the user's machine via this server.
 
 ## Prerequisites
 
@@ -33,7 +33,7 @@ Then edit `.env`:
 ```
 ZOOM_SDK_KEY=your_zoom_sdk_key
 ZOOM_SDK_SECRET=your_zoom_sdk_secret
-BOT_NAME=OpenOats Notetaker
+BOT_NAME=Openola Notetaker
 HOST=0.0.0.0
 PORT=8080
 ```
@@ -42,7 +42,7 @@ PORT=8080
 |---|---|---|
 | `ZOOM_SDK_KEY` | SDK Key from your Zoom Marketplace app | (required) |
 | `ZOOM_SDK_SECRET` | SDK Secret from your Zoom Marketplace app | (required) |
-| `BOT_NAME` | Display name the bot uses when joining a meeting | `OpenOats Notetaker` |
+| `BOT_NAME` | Display name the bot uses when joining a meeting | `Openola Notetaker` |
 | `HOST` | Address the server binds to | `0.0.0.0` |
 | `PORT` | Port the server listens on | `8080` |
 
@@ -184,7 +184,7 @@ docker-compose up -d
 - Minimal CPU (the server relays audio, it does not transcribe)
 - Stable network connection to Zoom's servers
 
-Make sure the server is reachable from the Mac app. If running remotely, point the OpenOats app's bot server URL (in Settings) to the public address of your server, e.g. `http://your-server:8080`.
+Make sure the server is reachable from the Mac app. If running remotely, point the Openola app's bot server URL (in Settings) to the public address of your server, e.g. `http://your-server:8080`.
 
 ## Current Limitations
 
