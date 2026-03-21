@@ -442,6 +442,17 @@ final class AppSettings {
         }
     }
 
+    @ObservationIgnored nonisolated(unsafe) private var _enableMeetingDetection: Bool
+    var enableMeetingDetection: Bool {
+        get { access(keyPath: \.enableMeetingDetection); return _enableMeetingDetection }
+        set {
+            withMutation(keyPath: \.enableMeetingDetection) {
+                _enableMeetingDetection = newValue
+                UserDefaults.standard.set(newValue, forKey: "enableMeetingDetection")
+            }
+        }
+    }
+
     func createProject(_ name: String) {
         guard !name.isEmpty, !projects.contains(name) else { return }
         let folderURL = URL(fileURLWithPath: notesFolderPath).appendingPathComponent(name)
@@ -511,6 +522,12 @@ final class AppSettings {
         self._botDisplayName = defaults.string(forKey: "botDisplayName") ?? "Openola Notetaker"
         self._projects = defaults.stringArray(forKey: "projects") ?? []
         self._activeProject = defaults.string(forKey: "activeProject")
+
+        if defaults.object(forKey: "enableMeetingDetection") == nil {
+            self._enableMeetingDetection = true
+        } else {
+            self._enableMeetingDetection = defaults.bool(forKey: "enableMeetingDetection")
+        }
 
         // Default to true (shown) if key has never been set
         if defaults.object(forKey: "showLiveTranscript") == nil {
