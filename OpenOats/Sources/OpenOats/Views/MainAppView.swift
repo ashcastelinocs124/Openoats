@@ -7,7 +7,6 @@ struct MainAppView: View {
     @State private var chatEngine = ChatEngine()
     @State private var knowledgeBase: KnowledgeBase?
     @State private var selectedProject: String?
-
     var body: some View {
         NavigationSplitView {
             SidebarView(

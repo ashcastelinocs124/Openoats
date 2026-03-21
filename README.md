@@ -23,6 +23,7 @@ Openola sits next to your call, transcribes both sides of the conversation in re
 - **Live transcript** — see both sides of the conversation as it happens, copy the whole thing with one click
 - **Auto-saved sessions** — every conversation is automatically saved as a plain-text transcript and a structured session log, no manual export needed
 - **Knowledge base search** — point it at a folder of notes and it pulls in what's relevant using [Voyage AI](https://www.voyageai.com/) embeddings, local Ollama embeddings, or any OpenAI-compatible endpoint (llama.cpp, llamaswap, LiteLLM, vLLM, etc.)
+- **Meeting auto-detection** — Openola detects when you open Zoom, Teams, Webex, or FaceTime and shows a floating popup asking if you want to record. No manual setup needed — just launch Openola and it watches in the background
 
 ## How it works
 

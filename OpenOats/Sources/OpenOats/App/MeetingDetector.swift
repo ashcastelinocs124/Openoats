@@ -1,9 +1,12 @@
 import AppKit
-import UserNotifications
+import SwiftUI
+import os
 
-/// Polls for running meeting apps and fires a notification when one is detected.
+private let detectorLog = Logger(subsystem: "com.openola", category: "MeetingDetector")
+
+/// Polls for running meeting apps and shows a floating panel when one is detected.
 @MainActor
-final class MeetingDetector {
+final class MeetingDetector: NSObject, NSWindowDelegate {
     enum State {
         case idle
         case detected(String)
@@ -15,19 +18,14 @@ final class MeetingDetector {
     private var timer: Timer?
     private var isSessionRunning: () -> Bool = { false }
     private var onRecordRequested: () -> Void = {}
+    private var panel: NSPanel?
 
     private static let meetingApps: [(name: String, bundleID: String)] = [
         ("Zoom", "us.zoom.xos"),
         ("Microsoft Teams", "com.microsoft.teams2"),
-        ("Google Chrome", "com.google.Chrome"),
-        ("Safari", "com.apple.Safari"),
-        ("Arc", "company.thebrowser.Browser"),
-        ("Firefox", "org.mozilla.firefox"),
+        ("Webex", "com.webex.meetingmanager"),
+        ("FaceTime", "com.apple.FaceTime"),
     ]
-
-    static let notificationCategoryID = "MEETING_DETECTED"
-    static let recordActionID = "RECORD"
-    static let dismissActionID = "DISMISS"
 
     func configure(
         isSessionRunning: @escaping () -> Bool,
@@ -40,6 +38,7 @@ final class MeetingDetector {
     func start() {
         stop()
         state = .idle
+        diagLog("[MeetingDetector] STARTED polling every 10s")
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.poll()
@@ -54,21 +53,26 @@ final class MeetingDetector {
 
     func handleRecordAction() {
         state = .recording
+        dismissPanel()
         onRecordRequested()
     }
 
     func handleDismissAction() {
         state = .dismissed
+        dismissPanel()
     }
 
     func resetIfNoMeetingApps() {
-        if case .dismissed = state {
+        switch state {
+        case .detected, .dismissed:
             let anyRunning = Self.meetingApps.contains { app in
                 !NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).isEmpty
             }
             if !anyRunning {
                 state = .idle
             }
+        default:
+            break
         }
     }
 
@@ -77,56 +81,104 @@ final class MeetingDetector {
             resetIfNoMeetingApps()
             return
         }
-        guard !isSessionRunning() else { return }
+        guard !isSessionRunning() else {
+            return
+        }
 
         for app in Self.meetingApps {
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
             if !running.isEmpty {
+                diagLog("[MeetingDetector] DETECTED \(app.name) (\(app.bundleID))")
                 state = .detected(app.name)
-                fireNotification(appName: app.name)
+                showPanel(appName: app.name)
                 return
             }
         }
     }
 
-    private func fireNotification(appName: String) {
-        let center = UNUserNotificationCenter.current()
+    private func showPanel(appName: String) {
+        dismissPanel()
 
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            guard granted else { return }
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 140),
+            styleMask: [.titled, .closable, .nonactivatingPanel, .hudWindow],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = "Meeting Detected"
+        panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
 
-            let content = UNMutableNotificationContent()
-            content.title = "Meeting detected"
-            content.body = "\(appName) is running — record with Openola?"
-            content.sound = .default
-            content.categoryIdentifier = Self.notificationCategoryID
-
-            let request = UNNotificationRequest(
-                identifier: "meeting-detection-\(UUID().uuidString)",
-                content: content,
-                trigger: nil
-            )
-
-            center.add(request)
+        // Position top-right of screen
+        if let screen = NSScreen.main {
+            let screenFrame = screen.visibleFrame
+            let x = screenFrame.maxX - 340
+            let y = screenFrame.maxY - 160
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
         }
+
+        let contentView = MeetingDetectedView(
+            appName: appName,
+            onRecord: { [weak self] in self?.handleRecordAction() },
+            onDismiss: { [weak self] in self?.handleDismissAction() }
+        )
+        panel.contentView = NSHostingView(rootView: contentView)
+        panel.delegate = self
+        panel.orderFront(nil)
+        self.panel = panel
+
+        NSSound.beep()
+        diagLog("[MeetingDetector] panel shown for \(appName)")
     }
 
-    static func registerNotificationCategory() {
-        let recordAction = UNNotificationAction(
-            identifier: recordActionID,
-            title: "Record",
-            options: [.foreground]
-        )
-        let dismissAction = UNNotificationAction(
-            identifier: dismissActionID,
-            title: "Dismiss",
-            options: [.destructive]
-        )
-        let category = UNNotificationCategory(
-            identifier: notificationCategoryID,
-            actions: [recordAction, dismissAction],
-            intentIdentifiers: []
-        )
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+    private func dismissPanel() {
+        panel?.close()
+        panel = nil
+    }
+
+    nonisolated func windowWillClose(_ notification: Notification) {
+        Task { @MainActor in
+            // X button closed the panel — treat as dismiss
+            self.panel = nil
+            if case .detected = self.state {
+                self.state = .dismissed
+            }
+        }
+    }
+}
+
+struct MeetingDetectedView: View {
+    let appName: String
+    let onRecord: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 6) {
+                Text("Meeting detected")
+                    .font(.headline)
+                Text("\(appName) is running — record with Openola?")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            HStack(spacing: 12) {
+                Button("Dismiss") {
+                    onDismiss()
+                }
+                .keyboardShortcut(.escape)
+
+                Button("Record") {
+                    onRecord()
+                }
+                .keyboardShortcut(.return)
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(width: 300)
     }
 }

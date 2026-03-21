@@ -23,6 +23,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Meeting Detection") {
+                Toggle("Auto-detect meetings", isOn: $settings.enableMeetingDetection)
+                    .font(.system(size: 12))
+
+                Text("When enabled, Openola detects running meeting apps (Zoom, Teams, Meet) and offers to record via a notification.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
+
             Section("Projects") {
                 Text("Organize meetings by project. Each project gets its own knowledge base subfolder and saves recordings there.")
                     .font(.system(size: 11))

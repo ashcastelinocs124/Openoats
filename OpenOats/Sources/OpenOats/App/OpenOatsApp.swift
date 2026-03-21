@@ -12,20 +12,21 @@ struct OpenOatsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(settings: settings)
+            MainAppView(settings: settings)
                 .environment(coordinator)
                 .onAppear {
                     appDelegate.coordinator = coordinator
+                    appDelegate.settings = settings
                     settings.applyScreenShareVisibility()
+                    appDelegate.startMeetingDetectorIfNeeded()
                 }
                 .onOpenURL { url in
                     guard let command = OpenOatsDeepLink.parse(url) else { return }
                     coordinator.queueExternalCommand(command)
                 }
         }
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
-        .defaultSize(width: 320, height: 560)
+        .windowResizability(.automatic)
+        .defaultSize(width: 900, height: 600)
         .commands {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesView(updater: updaterController.updater)
@@ -69,6 +70,21 @@ extension OpenOatsApp {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowObserver: Any?
     var coordinator: AppCoordinator?
+    var settings: AppSettings?
+    var meetingDetector: MeetingDetector?
+
+    func startMeetingDetectorIfNeeded() {
+        guard meetingDetector == nil else { return }
+        let detector = MeetingDetector()
+        detector.configure(
+            isSessionRunning: { [weak self] in self?.coordinator?.isRecording ?? false },
+            onRecordRequested: { [weak self] in self?.coordinator?.queueExternalCommand(.startSession) }
+        )
+        self.meetingDetector = detector
+        if settings?.enableMeetingDetection ?? true {
+            detector.start()
+        }
+    }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         guard let coordinator else { return nil }
@@ -121,3 +137,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 }
+
